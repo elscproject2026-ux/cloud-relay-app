@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Two-Way App</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #0f172a; color: #e2e8f0;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 13px; margin-bottom: 20px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #94a3b8; margin: 0 0 12px; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #64748b; }
+  .dot.on  { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+  .dot.off { background: #ef4444; }
+  .reading { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px dashed #334155; font-size: 15px; }
+  .reading:last-of-type { border-bottom: none; }
+  .reading b { font-variant-numeric: tabular-nums; }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer; border-radius: 10px;
+    border: 1px solid #475569; background: #334155; color: #e2e8f0;
+    padding: 10px 14px; width: 100%;
+  }
+  button:hover { background: #3f4d63; }
+  button.primary { background: #2563eb; border-color: #2563eb; }
+  button.primary:hover { background: #1d4ed8; }
+  button.on { background: #22c55e; border-color: #22c55e; color: #052e16; }
+  #toggle { font-size: 16px; padding: 16px; margin-bottom: 12px; }
+  #log {
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
+    height: 180px; overflow-y: auto; background: #0b1220;
+    border-radius: 8px; padding: 10px; border: 1px solid #334155;
+  }
+  #log div { padding: 2px 0; border-bottom: 1px solid #16233c; }
+  .muted { color: #64748b; }
+</style>
+</head>
+<body>
+
+<h1>Two-Way App</h1>
+<div class="sub">
+  Room: <b id="roomLabel">—</b> &nbsp;·&nbsp; Server: <span id="serverLabel">—</span>
+</div>
+
+<div class="grid">
+
+  <div class="card">
+    <h2>Connection</h2>
+    <div class="status">
+      <span class="dot" id="dot"></span>
+      <span id="connText">Connecting…</span>
+    </div>
+    <p class="muted" style="font-size:12px; margin-bottom:0;">
+      Open this page in a <b>second tab</b> with the same <code>?room=</code> to watch messages travel between them.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Sensor (incoming)</h2>
+    <div class="reading"><span>Temperature</span><b id="temp">—</b></div>
+    <div class="reading"><span>Humidity</span><b id="hum">—</b></div>
+    <div class="reading"><span>Last update</span><b id="updated" style="font-size:12px; color:#94a3b8;">—</b></div>
+    <button id="simulate" style="margin-top:14px;">Send a test sensor reading</button>
+  </div>
+
+  <div class="card">
+    <h2>Command (outgoing)</h2>
+    <button id="toggle" class="primary">LED: UNKNOWN</button>
+    <div class="reading"><span>Last command received</span><b id="lastCmd" style="font-size:13px;">—</b></div>
+    <p class="muted" style="font-size:12px; margin-bottom:0;">
+      Click to broadcast a command to the other tabs in this room.
+    </p>
+  </div>
+
+  <div class="card" style="grid-column: 1 / -1;">
+    <h2>Message log</h2>
+    <div id="log"></div>
+  </div>
+
+</div>
+
+<script>
+(() => {
+  // ---- 1. Which room?  (from ?room=NAME, else "default") ----
+  const room = new URLSearchParams(location.search).get('room') || 'default';
+  document.getElementById('roomLabel').textContent = room;
+  document.getElementById('serverLabel').textContent = location.host;
+
+  // ---- 2. Build the ws:// URL from the current page URL ----
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsUrl = `${proto}//${location.host}/?room=${encodeURIComponent(room)}`;
+
+  const dot      = document.getElementById('dot');
+  const connText = document.getElementById('connText');
+  const logEl    = document.getElementById('log');
+  const tempEl   = document.getElementById('temp');
+  const humEl    = document.getElementById('hum');
+  const updEl    = document.getElementById('updated');
+  const lastCmd  = document.getElementById('lastCmd');
+  const toggleBtn = document.getElementById('toggle');
+
+  let ws;
+  let ledState = null;   // null = unknown, true = on, false = off
+
+  function log(msg, color) {
+    const line = document.createElement('div');
+    const t = new Date().toLocaleTimeString();
+    line.innerHTML = `<span class="muted">${t}</span> ${msg}`;
+    if (color) line.style.color = color;
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  // ---- 3. Connect (with auto-reconnect) ----
+  function connect() {
+    ws = new WebSocket(wsUrl);
+
+    ws.onopen = () => {
+      dot.className = 'dot on';
+      connText.textContent = 'Connected';
+      log('connected to ' + wsUrl);
+    };
+
+    ws.onclose = () => {
+      dot.className = 'dot off';
+      connText.textContent = 'Disconnected — retrying in 2s…';
+      log('disconnected', '#f87171');
+      setTimeout(connect, 2000);
+    };
+
+    ws.onerror = () => log('socket error', '#f87171');
+
+    ws.onmessage = (event) => {
+      let msg;
+      try { msg = JSON.parse(event.data); }
+      catch { log('received non-JSON: ' + event.data); return; }
+
+      if (msg.type === 'sensor') {
+        const t = Number(msg.temperature);
+        const h = Number(msg.humidity);
+        tempEl.textContent = t.toFixed(1) + ' °C';
+        humEl.textContent  = h.toFixed(0) + ' %';
+        updEl.textContent  = new Date().toLocaleTimeString();
+        log(`📊 sensor: ${t.toFixed(1)} °C / ${h.toFixed(0)} %`, '#38bdf8');
+
+      } else if (msg.type === 'command') {
+        ledState = !!msg.value;
+        lastCmd.textContent = ledState ? 'LED ON' : 'LED OFF';
+        log(`🎛️ command: LED ${ledState ? 'ON' : 'OFF'}`, '#fbbf24');
+
+      } else if (msg.type === 'system') {
+        log('ℹ️ ' + msg.text, '#a3e635');
+
+      } else {
+        log('message: ' + event.data);
+      }
+    };
+  }
+  connect();
+
+  // ---- 4. Sending ----
+  function send(obj) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      log('not connected — message dropped', '#f87171');
+      return;
+    }
+    ws.send(JSON.stringify(obj));
+  }
+
+  document.getElementById('simulate').addEventListener('click', () => {
+    send({
+      type: 'sensor',
+      temperature: 18 + Math.random() * 10,
+      humidity: 30 + Math.random() * 40,
+      ts: Date.now()
+    });
+    log('📤 sent sensor reading');
+  });
+
+  toggleBtn.addEventListener('click', () => {
+    ledState = !ledState;                       // first click → ON
+    toggleBtn.textContent = 'LED: ' + (ledState ? 'ON' : 'OFF');
+    toggleBtn.classList.toggle('on', ledState);
+    send({ type: 'command', device: 'led', value: ledState, ts: Date.now() });
+    log('📤 sent command: LED ' + (ledState ? 'ON' : 'OFF'));
+  });
+})();
+</script>
+</body>
+</html>
