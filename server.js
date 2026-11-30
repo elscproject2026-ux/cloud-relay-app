@@ -13,6 +13,18 @@ const server = http.createServer((req, res) => {
   // req.url includes the query string, e.g. "/?room=test"
   const pathname = new URL(req.url, 'http://' + (req.headers.host || 'localhost')).pathname;
 
+if (pathname === '/camera.html') {
+  fs.readFile(path.join(__dirname, 'camera.html'), (err, data) => {
+    if (err) {
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end('Could not read camera.html');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(data);
+  });
+  return;
+}
   if (pathname === '/' || pathname === '/index.html') {
     fs.readFile(path.join(__dirname, 'index.html'), (err, data) => {
       if (err) {
