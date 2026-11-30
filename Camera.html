@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Camera App</title>
+<style>
+  :root { 
+    color-scheme: light; 
+    --maroon: #6B0F1A;
+    --dark-maroon: #4A0A12;
+    --cream: #F9F6F0;
+    --card-bg: #FFFFFF;
+    --border-color: #E6DED3;
+    --text-dark: #3E2723;
+    --text-light: #F9F6F0;
+  }
+  * { box-sizing: border-box; }
+  body { 
+    margin: 0; padding: 24px; 
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; 
+    background: var(--cream); 
+    color: var(--text-dark); 
+  }
+  h1 { font-size: 24px; margin: 0 0 4px; color: var(--maroon); }
+  .sub { color: #7A6B61; font-size: 14px; margin-bottom: 24px; }
+  
+  .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  
+  .card { 
+    background: var(--card-bg); 
+    border: 1px solid var(--border-color); 
+    border-radius: 12px; 
+    padding: 20px; 
+    box-shadow: 0 4px 12px rgba(107, 15, 26, 0.05);
+  }
+  .card h2 { 
+    font-size: 12px; text-transform: uppercase; letter-spacing: .08em; 
+    color: var(--maroon); margin: 0 0 16px; font-weight: 700;
+  }
+  
+  .status { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #A89F91; }
+  .dot.on  { background: #28a745; box-shadow: 0 0 8px rgba(40, 167, 69, 0.4); }
+  .dot.off { background: #dc3545; }
+  
+  .reading { 
+    display: flex; justify-content: space-between; gap: 12px; 
+    padding: 10px 0; border-bottom: 1px dashed var(--border-color); font-size: 16px; 
+  }
+  .reading:last-of-type { border-bottom: none; }
+  .reading b { font-variant-numeric: tabular-nums; color: var(--maroon); }
+  
+  button { 
+    font: inherit; font-weight: 600; cursor: pointer; border-radius: 8px; 
+    border: 1px solid var(--border-color); background: #F1EBE3; color: var(--text-dark); 
+    padding: 12px 14px; width: 100%; margin-bottom: 12px; transition: all 0.2s;
+  }
+  button:hover { background: #E8DFD3; }
+  
+  button.primary { background: var(--maroon); border-color: var(--maroon); color: var(--text-light); }
+  button.primary:hover { background: var(--dark-maroon); border-color: var(--dark-maroon); }
+  
+  button.camera { background: #A52A2A; border-color: #A52A2A; color: var(--text-light); }
+  button.camera:hover { background: #8B1C1C; }
+  
+  button.on { background: #28a745; border-color: #28a745; color: white; }
+  button.on:hover { background: #218838; }
+  
+  #log { 
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; 
+    height: 180px; overflow-y: auto; 
+    background: var(--cream); 
+    border-radius: 8px; padding: 12px; 
+    border: 1px solid var(--border-color); 
+    color: var(--text-dark);
+  }
+  #log div { padding: 4px 0; border-bottom: 1px solid #F0EBE1; }
+  .muted { color: #8E7D71; }
+</style>
+</head>
+<body>
+
+<h1>Camera & Relay App</h1>
+<div class="sub">Room: <b id="roomLabel">—</b></div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Connection</h2>
+    <div class="status"><span class="dot" id="dot"></span><span id="connText">Connecting…</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Sensor (incoming)</h2>
+    <div class="reading"><span>Light Level</span><b id="light">—</b></div>
+  </div>
+
+  <div class="card">
+    <h2>Commands</h2>
+    <button id="toggle" class="primary">LED: UNKNOWN</button>
+    <button id="captureBtn" class="camera">📸 Take Photo</button>
+  </div>
+
+  <div class="card" style="grid-column: 1 / -1;">
+    <h2>Camera Feed</h2>
+    <div style="display: flex; justify-content: center; align-items: center; min-height: 200px; background: #F1EBE3; border-radius: 8px; border: 1px dashed var(--border-color);">
+      <img id="cameraImage" style="max-width: 100%; max-height: 500px; border-radius: 8px; display: none;" />
+      <span id="noImageText" class="muted">No image captured yet.</span>
+    </div>
+  </div>
+
+  <div class="card" style="grid-column: 1 / -1;">
+    <h2>Message log</h2>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const room = new URLSearchParams(location.search).get('room') || 'default';
+  document.getElementById('roomLabel').textContent = room;
+
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsUrl = `${proto}//${location.host}/?room=${encodeURIComponent(room)}`;
+
+  const dot = document.getElementById('dot');
+  const connText = document.getElementById('connText');
+  const logEl = document.getElementById('log');
+  const toggleBtn = document.getElementById('toggle');
+  let ws, ledState = null;
+
+  function log(msg, color) {
+    const line = document.createElement('div');
+    line.innerHTML = `<span class="muted">${new Date().toLocaleTimeString()}</span> ${msg}`;
+    if (color) line.style.color = color;
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function connect() {
+    ws = new WebSocket(wsUrl);
+    
+    ws.onopen = () => { 
+      dot.className = 'dot on'; 
+      connText.textContent = 'Connected'; 
+      log('Connected'); 
+    };
+    
+    ws.onclose = () => { 
+      dot.className = 'dot off'; 
+      connText.textContent = 'Disconnected'; 
+      setTimeout(connect, 2000); 
+    };
+    
+    ws.onmessage = (event) => {
+      let msg = JSON.parse(event.data);
+      
+      if (msg.type === 'sensor' && msg.light !== undefined) {
+        document.getElementById('light').textContent = msg.light + ' %';
+        log(`💡 Light: ${msg.light}%`);
+      } 
+      else if (msg.type === 'command' && msg.device === 'led') {
+        ledState = !!msg.value;
+        toggleBtn.textContent = 'LED: ' + (ledState ? 'ON' : 'OFF');
+        toggleBtn.classList.toggle('on', ledState);
+        log(`🎛️ LED ${ledState ? 'ON' : 'OFF'}`);
+      } 
+      else if (msg.type === 'image') {
+        const img = document.getElementById('cameraImage');
+        document.getElementById('noImageText').style.display = 'none';
+        img.src = 'data:image/jpeg;base64,' + msg.data;
+        img.style.display = 'block';
+        log('🖼️ Image Received!', '#28a745');
+      }
+    };
+  }
+  connect();
+
+  toggleBtn.addEventListener('click', () => {
+    ledState = !ledState;
+    toggleBtn.textContent = 'LED: ' + (ledState ? 'ON' : 'OFF');
+    toggleBtn.classList.toggle('on', ledState);
+    ws.send(JSON.stringify({ type: 'command', device: 'led', value: ledState }));
+  });
+
+  document.getElementById('captureBtn').addEventListener('click', () => {
+    ws.send(JSON.stringify({ type: 'command', action: 'capture' }));
+    log('📸 Sent capture request...');
+  });
+})();
+</script>
+</body>
+</html>
