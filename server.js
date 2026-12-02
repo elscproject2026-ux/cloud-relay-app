@@ -91,7 +91,9 @@ wss.on('connection', (ws, req) => {
 // ---------------------------------------------------------------
 // 3. Start listening
 // ---------------------------------------------------------------
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Server listening on 0.0.0.0:${PORT}`);
+});
   console.log('');
   console.log(`  Server running.`);
   console.log(`  Open:  http://localhost:${PORT}/?room=test`);
