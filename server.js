@@ -1,101 +1,104 @@
-// server.js
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer, WebSocket } = require('ws');
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
+const ROOT = __dirname;
 
-// ---------------------------------------------------------------
-// 1. Plain HTTP server — its only job is to hand out index.html
-// ---------------------------------------------------------------
+// --- 1. HTTP Server (Serves index.html) ---
 const server = http.createServer((req, res) => {
-  // req.url includes the query string, e.g. "/?room=test"
-  const pathname = new URL(req.url, 'http://' + (req.headers.host || 'localhost')).pathname;
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const rel = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
+  const abs = path.join(ROOT, path.normalize(rel).replace(/^(\.\.[/\\])+/, ''));
 
-if (pathname === '/camera.html') {
-  fs.readFile(path.join(__dirname, 'camera.html'), (err, data) => {
-    if (err) {
-      res.writeHead(500, { 'Content-Type': 'text/plain' });
-      res.end('Could not read camera.html');
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(data);
-  });
-  return;
-}
-  if (pathname === '/' || pathname === '/index.html') {
-    fs.readFile(path.join(__dirname, 'index.html'), (err, data) => {
-      if (err) {
-        res.writeHead(500, { 'Content-Type': 'text/plain' });
-        res.end('Could not read index.html — is it in the same folder as server.js?');
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(data);
-    });
-    return;
+  if (!abs.startsWith(ROOT)) {
+    res.writeHead(403);
+    return res.end('Forbidden');
   }
 
-  res.writeHead(404, { 'Content-Type': 'text/plain' });
-  res.end('Not found');
+  fs.readFile(abs, (err, data) => {
+    if (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      return res.end('Not found');
+    }
+    const ext = path.extname(abs).toLowerCase();
+    const types = {
+      '.html': 'text/html; charset=utf-8',
+      '.js': 'text/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8'
+    };
+    res.writeHead(200, { 'Content-Type': types[ext] || 'application/octet-stream' });
+    res.end(data);
+  });
 });
 
-// ---------------------------------------------------------------
-// 2. WebSocket server attached to the SAME http server / port
-// ---------------------------------------------------------------
+// --- 2. WebSocket Server ---
 const wss = new WebSocketServer({ server });
-
-// room name -> Set of connected sockets in that room
 const rooms = new Map();
 
 wss.on('connection', (ws, req) => {
-  // The browser connects to ws://host:3000/?room=kitchen
-  const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
-  const room = url.searchParams.get('room') || 'default';
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const room = (url.searchParams.get('room') || 'lobby').slice(0, 64);
 
   ws.room = room;
+  ws.isAlive = true;
+
   if (!rooms.has(room)) rooms.set(room, new Set());
-  rooms.get(room).add(ws);
+  const members = rooms.get(room);
+  members.add(ws);
 
-  console.log(`+ client joined "${room}" (now ${rooms.get(room).size} in room)`);
+  console.log(`[+] Client joined room: ${room} (${members.size} total)`);
 
-  // Friendly hello so the browser knows it really connected
-  ws.send(JSON.stringify({ type: 'system', text: `Joined room "${room}"` }));
-
-  // --- Every message is rebroadcast to the OTHER clients in the room ---
-  ws.on('message', (data) => {
-    const text = data.toString();
-    console.log(`[${room}] << ${text}`);
-
-    for (const client of rooms.get(room)) {
-      if (client !== ws && client.readyState === WebSocket.OPEN) {
-        client.send(text);            // send exactly what we received
+  // Handle incoming messages
+  ws.on('message', (data, isBinary) => {
+    // If it's binary (Video Frame from ESP32-CAM), broadcast directly to others
+    if (isBinary) {
+      for (const client of members) {
+        if (client !== ws && client.readyState === WebSocket.OPEN) {
+          client.send(data, { binary: true });
+        }
       }
+      return;
+    }
+
+    // If it's text (JSON), parse and broadcast
+    try {
+      const msg = JSON.parse(data.toString());
+      msg.from = "peer"; 
+      msg.ts = Date.now();
+      
+      const msgString = JSON.stringify(msg);
+      for (const client of members) {
+        if (client !== ws && client.readyState === WebSocket.OPEN) {
+          client.send(msgString);
+        }
+      }
+    } catch (e) {
+      console.error("Invalid JSON received");
     }
   });
+
+  ws.on('pong', () => { ws.isAlive = true; });
 
   ws.on('close', () => {
-    const set = rooms.get(room);
-    if (set) {
-      set.delete(ws);
-      if (set.size === 0) rooms.delete(room);   // clean up empty rooms
-    }
-    console.log(`- client left "${room}"`);
+    members.delete(ws);
+    if (members.size === 0) rooms.delete(room);
+    console.log(`[-] Client left room: ${room} (${members.size} left)`);
   });
-
-  ws.on('error', (err) => console.error('socket error:', err.message));
 });
 
-// ---------------------------------------------------------------
-// 3. Start listening
-// ---------------------------------------------------------------
+// --- 3. Heartbeat to keep connections alive ---
+setInterval(() => {
+  wss.clients.forEach((ws) => {
+    if (ws.isAlive === false) return ws.terminate();
+    ws.isAlive = false;
+    ws.ping();
+  });
+}, 30000);
+
+// --- 4. Start Server (Render Ready) ---
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Server listening on 0.0.0.0:${PORT}`);
-  console.log('');
-  console.log('  Server running.');
-  console.log(`  Open: http://localhost:${PORT}/?room=test`);
-  console.log('  (Ctrl+C to stop)');
-  console.log('');
+  console.log(`Server running.`);
 });
