@@ -3,214 +3,278 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Simple Yellow & Pink Stream</title>
+  <title>Secure 8-Person Meeting</title>
   <style>
-    /* Simple, clean styling as requested */
+    :root { --lime: #a3e635; --dark: #0f172a; --panel: #1e293b; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
     body {
-      font-family: Arial, sans-serif;
-      background-color: #facc15; /* Solid Yellow Background */
-      margin: 0;
-      padding: 20px;
-      color: #333;
-    }
-
-    h1 {
-      text-align: center;
-      color: #000;
-      margin-bottom: 20px;
-    }
-
-    #status {
-      text-align: center;
-      font-weight: bold;
-      color: #b91c1c;
-      margin-bottom: 20px;
-    }
-
-    /* Camera Grid */
-    .video-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 15px;
-      max-width: 1000px;
-      margin: 0 auto 30px auto;
-    }
-
-    /* Pink Camera Windows */
-    .video-box {
-      background-color: #ec4899; /* Solid Pink */
-      border-radius: 10px;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--dark);
+      color: var(--lime);
+      height: 100vh;
+      display: flex;
       overflow: hidden;
-      display: flex;
-      flex-direction: column;
     }
 
-    .video-box span {
-      color: white;
-      font-weight: bold;
-      text-align: center;
-      padding: 8px;
-      background-color: #be185d; /* Darker pink for the title */
+    /* Passcode Modal */
+    #joinScreen {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: var(--dark); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100;
     }
-
-    video, img {
-      width: 100%;
-      height: 250px;
-      object-fit: cover;
-      background-color: #000;
-      display: block;
+    #joinScreen h1 { font-size: 2.5rem; margin-bottom: 10px; }
+    #joinScreen p { margin-bottom: 20px; color: #cbd5e1; }
+    input[type="text"] {
+      padding: 15px; font-size: 1.5rem; text-align: center; width: 200px;
+      border: 2px solid var(--lime); background: transparent; color: var(--lime);
+      border-radius: 8px; margin-bottom: 15px; outline: none; letter-spacing: 5px;
     }
-
-    /* Red Buttons */
-    .controls {
-      display: flex;
-      gap: 10px;
-      justify-content: center;
-      flex-wrap: wrap;
-      max-width: 800px;
-      margin: 0 auto;
-    }
-
     button {
-      background-color: #dc2626; /* Solid Red */
-      color: white;
-      border: none;
-      padding: 15px 25px;
-      font-size: 1rem;
-      font-weight: bold;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: 0.2s;
+      background-color: var(--lime); color: var(--dark);
+      border: none; padding: 12px 24px; font-size: 1.1rem; font-weight: bold;
+      border-radius: 8px; cursor: pointer; transition: 0.2s;
+    }
+    button:hover { background-color: #84cc16; }
+    button:disabled { background-color: #4d7c0f; cursor: not-allowed; color: #94a3b8; }
+
+    /* Main App Layout */
+    #appScreen {
+      display: none; width: 100%; height: 100%;
     }
 
-    button:hover {
-      background-color: #b91c1c; /* Slightly darker red on hover */
+    /* Left Side: Video Grid */
+    .main-area {
+      flex: 1; display: flex; flex-direction: column; height: 100%; padding: 15px;
     }
 
-    button:disabled {
-      background-color: #fca5a5; /* Light red when disabled */
-      cursor: not-allowed;
+    .header-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 15px; border-bottom: 2px solid var(--panel); margin-bottom: 15px;
     }
+    .header-bar h2 { font-size: 1.2rem; color: #fff; }
+    .header-bar h2 span { color: var(--lime); }
+    #displayPasscode {
+      font-size: 1.5rem; font-weight: bold; letter-spacing: 3px;
+      background: var(--panel); padding: 5px 15px; border-radius: 8px;
+    }
+
+    .video-grid {
+      flex: 1; display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 15px; align-content: start; overflow-y: auto; padding-bottom: 20px;
+    }
+
+    .video-box {
+      background-color: var(--panel); border: 2px solid var(--lime);
+      border-radius: 12px; overflow: hidden; position: relative; aspect-ratio: 4/3;
+    }
+    .video-box video { width: 100%; height: 100%; object-fit: cover; background: #000; }
+    .video-box span {
+      position: absolute; bottom: 0; left: 0; width: 100%;
+      background: rgba(15, 23, 42, 0.8); color: var(--lime);
+      padding: 5px; font-size: 0.9rem; text-align: center; font-weight: bold;
+    }
+
+    /* Controls */
+    .controls { display: flex; gap: 15px; justify-content: center; padding: 10px 0; }
+    .controls button { flex: 1; max-width: 200px; }
+    .btn-off { background-color: #7f1d1d !important; color: #fff; border: 1px solid #ef4444; }
+
+    /* Right Side: Chat & Files */
+    .sidebar {
+      width: 320px; background: var(--panel); border-left: 2px solid var(--lime);
+      display: flex; flex-direction: column; height: 100%;
+    }
+    .sidebar-header { padding: 15px; background: var(--dark); border-bottom: 1px solid var(--lime); font-weight: bold; }
+    
+    #chatMessages {
+      flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+    }
+    .msg { background: var(--dark); padding: 8px 12px; border-radius: 8px; font-size: 0.9rem; color: #cbd5e1; word-wrap: break-word; }
+    .msg .sender { color: var(--lime); font-size: 0.75rem; font-weight: bold; display: block; margin-bottom: 3px; }
+    .msg a { color: #38bdf8; text-decoration: none; word-break: break-all; }
+
+    .chat-input-area {
+      padding: 15px; border-top: 1px solid var(--lime); display: flex; flex-direction: column; gap: 10px;
+    }
+    .chat-row { display: flex; gap: 10px; }
+    .chat-row input[type="text"] {
+      flex: 1; padding: 10px; font-size: 1rem; border-radius: 8px; background: var(--dark); color: #fff; border: 1px solid #475569; margin: 0; letter-spacing: normal; text-align: left;
+    }
+    .file-btn { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 0.9rem; padding: 8px; }
   </style>
 </head>
 <body>
 
-  <h1>Video Stream Room</h1>
-  <div id="status">Status: Waiting to start...</div>
-  
-  <div class="video-grid" id="videoGrid">
-    <!-- ESP32 Feed Box -->
-    <div class="video-box">
-      <span>ESP32-CAM (Video Only)</span>
-      <img id="esp32Video" alt="Waiting for ESP32..." />
-    </div>
-    <!-- WebRTC Feeds will automatically appear here -->
-  </div>
-  
-  <div class="controls">
-    <button id="startBtn">▶ Start</button>
-    <button id="muteBtn" disabled>🎤 Mute Mic</button>
-    <button id="videoBtn" disabled>📷 Cam Off</button>
-    <button id="stopBtn" disabled>⏹ End</button>
+  <!-- Passcode Screen -->
+  <div id="joinScreen">
+    <h1>Secure Meeting</h1>
+    <p id="joinStatus">Enter 4-digit passcode (or leave blank to create room)</p>
+    <input type="text" id="passcodeInput" maxlength="4" placeholder="****" autocomplete="off" />
+    <button id="joinBtn">Join Meeting</button>
   </div>
 
-  <!-- Local video (hidden) -->
-  <video id="localVideo" autoplay playsinline muted style="display:none;"></video>
+  <!-- Main App Screen -->
+  <div id="appScreen">
+    <!-- Left Side: Videos -->
+    <div class="main-area">
+      <div class="header-bar">
+        <h2>Room: <span>Main</span></h2>
+        <div id="displayPasscode">----</div>
+      </div>
+      
+      <div class="video-grid" id="videoGrid"></div>
+      
+      <div class="controls">
+        <button id="muteBtn" disabled>🎤 Mute</button>
+        <button id="videoBtn" disabled>📷 Video Off</button>
+        <button id="leaveBtn" style="background: #ef4444; color: white;">⏹ Leave</button>
+      </div>
+    </div>
+
+    <!-- Right Side: Chat & Files -->
+    <div class="sidebar">
+      <div class="sidebar-header">Group Chat</div>
+      <div id="chatMessages"></div>
+      <div class="chat-input-area">
+        <div class="chat-row">
+          <input type="text" id="chatInput" placeholder="Type a message..." />
+          <button id="sendBtn">Send</button>
+        </div>
+        <button id="fileBtn" class="file-btn">📎 Share File</button>
+        <input type="file" id="fileInput" style="display: none;" />
+      </div>
+    </div>
+  </div>
 
   <script>
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const roomName = new URLSearchParams(window.location.search).get('room') || 'main';
+    
     let ws;
-    const esp32Video = document.getElementById('esp32Video');
-    const localVideo = document.getElementById('localVideo');
+    const peers = {}; 
+    let localStream;
+    let myId = null;
+    const config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+    // UI Elements
+    const joinScreen = document.getElementById('joinScreen');
+    const appScreen = document.getElementById('appScreen');
+    const passcodeInput = document.getElementById('passcodeInput');
+    const joinBtn = document.getElementById('joinBtn');
+    const joinStatus = document.getElementById('joinStatus');
     const videoGrid = document.getElementById('videoGrid');
-    const startBtn = document.getElementById('startBtn');
-    const stopBtn = document.getElementById('stopBtn');
+    const passcodeDisplay = document.getElementById('displayPasscode');
+    
     const muteBtn = document.getElementById('muteBtn');
     const videoBtn = document.getElementById('videoBtn');
-    const statusText = document.getElementById('status');
+    const leaveBtn = document.getElementById('leaveBtn');
+    const chatInput = document.getElementById('chatInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const chatMessages = document.getElementById('chatMessages');
+    const fileBtn = document.getElementById('fileBtn');
+    const fileInput = document.getElementById('fileInput');
 
-    let localStream;
-    const peers = {}; 
-    const config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-    
-    let isMuted = false;
-    let isCamOff = false;
-
-    startBtn.onclick = async () => {
+    // --- 1. Join Logic ---
+    joinBtn.onclick = async () => {
+      joinBtn.disabled = true;
+      joinStatus.innerText = "Connecting...";
+      
       try {
         localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        localVideo.srcObject = localStream;
-        
-        startBtn.disabled = true; stopBtn.disabled = false; muteBtn.disabled = false; videoBtn.disabled = false;
-        statusText.innerText = "Status: Connected & Streaming 🟢";
-
-        ws = new WebSocket(`${protocol}//${window.location.host}/?room=video`);
-        ws.binaryType = 'arraybuffer';
-
-        ws.onopen = () => console.log("WebSocket Connected");
-        
-        ws.onmessage = async (event) => {
-          if (event.data instanceof ArrayBuffer) {
-            esp32Video.src = URL.createObjectURL(new Blob([event.data], { type: 'image/jpeg' }));
-            return;
-          }
-
-          const msg = JSON.parse(event.data);
-          
-          if (msg.type === 'peer_joined') {
-            createPeerConnection(msg.id, true);
-          } 
-          else if (msg.type === 'offer') {
-            const peer = createPeerConnection(msg.from, false);
-            await peer.setRemoteDescription(new RTCSessionDescription(msg));
-            const answer = await peer.createAnswer();
-            await peer.setLocalDescription(answer);
-            ws.send(JSON.stringify({ type: 'answer', target: msg.from, sdp: answer.sdp }));
-          } 
-          else if (msg.type === 'answer') {
-            await peers[msg.from].setRemoteDescription(new RTCSessionDescription(msg));
-          } 
-          else if (msg.type === 'candidate') {
-            await peers[msg.from].addIceCandidate(new RTCIceCandidate(msg.candidate));
-          }
-          else if (msg.type === 'peer_left') {
-             if (peers[msg.id]) {
-                 peers[msg.id].close();
-                 delete peers[msg.id];
-                 const videoEl = document.getElementById(`remote-${msg.id}`);
-                 if (videoEl) videoEl.parentElement.remove();
-             }
-          }
-        };
       } catch (err) {
-        alert("Please allow camera/mic access: " + err.message);
+        joinStatus.innerText = "Error: Please allow Camera/Mic permissions.";
+        joinBtn.disabled = false;
+        return;
       }
+
+      ws = new WebSocket(`${protocol}//${window.location.host}/?room=${roomName}`);
+      
+      ws.onopen = () => {
+        // Send join request with passcode (empty if creating)
+        ws.send(JSON.stringify({ type: 'join', passcode: passcodeInput.value.trim() }));
+      };
+
+      ws.onmessage = async (event) => {
+        const msg = JSON.parse(event.data);
+
+        if (msg.type === 'error') {
+          joinStatus.innerText = msg.message;
+          joinBtn.disabled = false;
+          return;
+        }
+
+        if (msg.type === 'joined') {
+          myId = msg.id;
+          joinScreen.style.display = 'none';
+          appScreen.style.display = 'flex';
+          
+          // Show passcode in top right
+          passcodeDisplay.innerText = `Code: ${msg.passcode}`;
+          
+          // Create local video box
+          createVideoBox(myId, 'You', localStream, true);
+          
+          // Enable controls
+          muteBtn.disabled = false; videoBtn.disabled = false;
+
+          // Connect to existing peers
+          msg.peers.forEach(peerId => createPeerConnection(peerId, true));
+          
+          addChatMessage("System", "You joined the meeting.");
+        }
+
+        // --- WebRTC Signaling ---
+        if (msg.type === 'peer_joined') {
+          addChatMessage("System", `User ${msg.id} joined.`);
+        }
+        else if (msg.type === 'offer') {
+          const pc = createPeerConnection(msg.from, false);
+          await pc.setRemoteDescription(new RTCSessionDescription(msg));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          ws.send(JSON.stringify({ type: 'answer', target: msg.from, sdp: answer.sdp }));
+        } 
+        else if (msg.type === 'answer') {
+          await peers[msg.from].setRemoteDescription(new RTCSessionDescription(msg));
+        } 
+        else if (msg.type === 'candidate') {
+          if (peers[msg.from]) await peers[msg.from].addIceCandidate(new RTCIceCandidate(msg.candidate));
+        }
+        else if (msg.type === 'peer_left') {
+           if (peers[msg.id]) {
+               peers[msg.id].close();
+               delete peers[msg.id];
+               removeVideoBox(msg.id);
+               addChatMessage("System", `User ${msg.id} left.`);
+           }
+        }
+        // --- Chat & Files ---
+        else if (msg.type === 'chat') {
+          addChatMessage(msg.from, msg.text);
+        }
+        else if (msg.type === 'file') {
+          addChatFile(msg.from, msg.name, msg.data);
+        }
+      };
     };
 
+    // --- 2. WebRTC Engine ---
     function createPeerConnection(peerId, isCaller) {
       if (peers[peerId]) return peers[peerId];
-
       const pc = new RTCPeerConnection(config);
       peers[peerId] = pc;
 
       localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
       pc.ontrack = (event) => {
-        let videoEl = document.getElementById(`remote-${peerId}`);
-        if (!videoEl) {
-          const box = document.createElement('div');
-          box.className = 'video-box';
-          box.innerHTML = `<span>Friend ${peerId}</span><video id="remote-${peerId}" autoplay playsinline></video>`;
-          videoGrid.appendChild(box);
-          videoEl = document.getElementById(`remote-${peerId}`);
+        if (!document.getElementById(`box-${peerId}`)) {
+          createVideoBox(peerId, `User ${peerId}`, event.streams[0], false);
         }
-        videoEl.srcObject = event.streams[0];
       };
 
       pc.onicecandidate = (event) => {
-        if (event.candidate) {
-          ws.send(JSON.stringify({ type: 'candidate', target: peerId, candidate: event.candidate }));
-        }
+        if (event.candidate) ws.send(JSON.stringify({ type: 'candidate', target: peerId, candidate: event.candidate }));
       };
 
       if (isCaller) {
@@ -220,27 +284,98 @@
           ws.send(JSON.stringify({ type: 'offer', target: peerId, sdp: offer.sdp }));
         };
       }
-
       return pc;
     }
 
+    // --- 3. UI Helpers ---
+    function createVideoBox(id, label, stream, isLocal) {
+      const box = document.createElement('div');
+      box.className = 'video-box';
+      box.id = `box-${id}`;
+      
+      const video = document.createElement('video');
+      video.autoplay = true; video.playsInline = true;
+      if (isLocal) video.muted = true;
+      video.srcObject = stream;
+
+      const span = document.createElement('span');
+      span.innerText = label;
+
+      box.appendChild(video); box.appendChild(span);
+      videoGrid.appendChild(box);
+    }
+
+    function removeVideoBox(id) {
+      const box = document.getElementById(`box-${id}`);
+      if (box) box.remove();
+    }
+
+    // --- 4. Chat & Files ---
+    sendBtn.onclick = () => {
+      const text = chatInput.value.trim();
+      if (text) {
+        ws.send(JSON.stringify({ type: 'chat', text }));
+        addChatMessage("You", text);
+        chatInput.value = "";
+      }
+    };
+    chatInput.addEventListener("keypress", (e) => { if (e.key === "Enter") sendBtn.click(); });
+
+    function addChatMessage(sender, text) {
+      const div = document.createElement('div');
+      div.className = 'msg';
+      div.innerHTML = `<span class="sender">${sender}</span> ${text}`;
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    fileBtn.onclick = () => fileInput.click();
+    
+    fileInput.onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) return alert("File too large. Max 2MB.");
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const base64Data = ev.target.result;
+        ws.send(JSON.stringify({ type: 'file', name: file.name, data: base64Data }));
+        addChatFile("You", file.name, base64Data);
+      };
+      reader.readAsDataURL(file);
+      fileInput.value = ''; // reset
+    };
+
+    function addChatFile(sender, fileName, fileData) {
+      const div = document.createElement('div');
+      div.className = 'msg';
+      div.innerHTML = `<span class="sender">${sender}</span> 📎 <a href="${fileData}" download="${fileName}">${fileName}</a>`;
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    // --- 5. Controls ---
+    let isMuted = false;
     muteBtn.onclick = () => {
       isMuted = !isMuted;
       localStream.getAudioTracks()[0].enabled = !isMuted;
-      muteBtn.innerText = isMuted ? "🔇 Unmute Mic" : "🎤 Mute Mic";
+      muteBtn.innerText = isMuted ? "🔇 Unmute" : "🎤 Mute";
+      muteBtn.classList.toggle('btn-off', isMuted);
     };
 
+    let isCamOff = false;
     videoBtn.onclick = () => {
       isCamOff = !isCamOff;
       localStream.getVideoTracks()[0].enabled = !isCamOff;
-      videoBtn.innerText = isCamOff ? "📷 Cam On" : "📷 Cam Off";
+      videoBtn.innerText = isCamOff ? "📷 Video On" : "📷 Video Off";
+      videoBtn.classList.toggle('btn-off', isCamOff);
     };
 
-    stopBtn.onclick = () => {
+    leaveBtn.onclick = () => {
       if (localStream) localStream.getTracks().forEach(t => t.stop());
       Object.values(peers).forEach(pc => pc.close());
       if (ws) ws.close();
-      window.location.reload(); 
+      window.location.reload();
     };
   </script>
 </body>
