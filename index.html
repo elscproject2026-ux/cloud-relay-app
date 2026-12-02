@@ -24,7 +24,7 @@
     }
     #joinScreen h1 { font-size: 3rem; margin-bottom: 5px; color: #fff; text-transform: uppercase; letter-spacing: 2px;}
     #joinScreen h1 span { color: var(--lime); }
-    #joinScreen p { margin-bottom: 20px; color: #cbd5e1; text-align: center; }
+    #joinScreen p { margin-bottom: 20px; color: #cbd5e1; text-align: center; font-size: 1.1rem; }
     
     .input-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; width: 300px; }
     
@@ -65,7 +65,7 @@
       border-radius: 12px; overflow: hidden; position: relative; aspect-ratio: 4/3;
     }
     .video-box video { width: 100%; height: 100%; object-fit: cover; background: #000; transition: filter 0.3s; }
-    .video-box.video-off video { filter: brightness(0); } /* Hides video when off */
+    .video-box.video-off video { filter: brightness(0); }
     
     .video-box span {
       position: absolute; bottom: 0; left: 0; width: 100%;
@@ -94,7 +94,7 @@
 
   <div id="joinScreen">
     <h1>US <span>Server</span></h1>
-    <p id="joinStatus">Enter your name and passcode.<br><i>(Leave passcode blank if you are the Host)</i></p>
+    <p id="joinStatus">Enter your name.<br><b>Host:</b> Leave passcode blank.<br><b>Guest:</b> Enter the 4-digit code.</p>
     
     <div class="input-group">
       <input type="text" id="nameInput" placeholder="Your Name (Optional)" autocomplete="off" />
@@ -152,7 +152,6 @@
     const videoGrid = document.getElementById('videoGrid');
     const passcodeDisplay = document.getElementById('displayPasscode');
     
-    // --- 1. Join Logic ---
     joinBtn.onclick = async () => {
       joinBtn.disabled = true;
       joinStatus.innerText = "Connecting...";
@@ -189,12 +188,10 @@
           document.getElementById('muteBtn').disabled = false; 
           document.getElementById('videoBtn').disabled = false;
           
-          // Connect to existing peers
           msg.peers.forEach(peer => createPeerConnection(peer.id, peer.name, true));
           addChatMessage("System", "You joined the meeting.");
         }
 
-        // --- WebRTC Signaling ---
         if (msg.type === 'peer_joined') {
           addChatMessage("System", `${msg.name} joined.`);
         }
@@ -208,7 +205,6 @@
         else if (msg.type === 'answer') await peers[msg.from].pc.setRemoteDescription(new RTCSessionDescription(msg));
         else if (msg.type === 'candidate' && peers[msg.from]) await peers[msg.from].pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
         
-        // --- Handle Disconnects cleanly ---
         else if (msg.type === 'peer_left') {
            if (peers[msg.id]) {
              peers[msg.id].pc.close();
@@ -218,13 +214,11 @@
            if (box) box.remove();
            addChatMessage("System", `A user left.`);
         }
-        // --- Chat & Files ---
         else if (msg.type === 'chat') addChatMessage(msg.from, msg.text);
         else if (msg.type === 'file') addChatFile(msg.from, msg.name, msg.data);
       };
     };
 
-    // --- 2. WebRTC Engine ---
     function createPeerConnection(peerId, peerName, isCaller) {
       if (peers[peerId]) return peers[peerId].pc;
       
@@ -243,7 +237,6 @@
         if (event.candidate) ws.send(JSON.stringify({ type: 'candidate', target: peerId, candidate: event.candidate }));
       };
 
-      // Bug Fix: Force removal if connection drops unexpectedly
       pc.oniceconnectionstatechange = () => {
         if (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed') {
           if (peers[peerId]) {
@@ -265,7 +258,6 @@
       return pc;
     }
 
-    // --- 3. UI Helpers ---
     function createVideoBox(id, label, stream, isLocal) {
       const box = document.createElement('div');
       box.className = 'video-box';
@@ -283,7 +275,6 @@
       videoGrid.appendChild(box);
     }
 
-    // --- 4. Chat & Files ---
     document.getElementById('sendBtn').onclick = () => {
       const text = document.getElementById('chatInput').value.trim();
       if (text) {
@@ -325,7 +316,6 @@
       document.getElementById('chatMessages').scrollTop = document.getElementById('chatMessages').scrollHeight;
     }
 
-    // --- 5. Controls & Leaving ---
     let isMuted = false;
     document.getElementById('muteBtn').onclick = () => {
       isMuted = !isMuted;
@@ -340,8 +330,6 @@
       localStream.getVideoTracks()[0].enabled = !isCamOff;
       document.getElementById('videoBtn').innerText = isCamOff ? "📷 Video On" : "📷 Video Off";
       document.getElementById('videoBtn').classList.toggle('btn-off', isCamOff);
-      
-      // Visual bug fix: Show black screen on local video when off
       const localBox = document.getElementById(`box-${myId}`);
       if (localBox) localBox.classList.toggle('video-off', isCamOff);
     };
@@ -357,10 +345,7 @@
       window.location.reload(); 
     };
 
-    // CRITICAL BUG FIX: Force disconnect when refreshing or closing tab
     window.addEventListener('beforeunload', leaveMeeting);
   </script>
-</body>
-</html>
 </body>
 </html>
