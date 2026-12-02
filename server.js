@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server, maxPayload: 10 * 1024 * 1024 }); // 10MB limit
+const wss = new WebSocketServer({ server, maxPayload: 10 * 1024 * 1024 });
 const rooms = new Map();
 
 wss.on('connection', (ws, req) => {
@@ -28,7 +28,6 @@ wss.on('connection', (ws, req) => {
   ws.isAlive = true;
   ws.isAuthenticated = false;
 
-  // HEARTBEAT: Ping the client every 5 seconds to check if they are still there
   ws.on('pong', () => { ws.isAlive = true; });
 
   if (!rooms.has(roomName)) {
@@ -52,20 +51,16 @@ wss.on('connection', (ws, req) => {
           return ws.close();
         }
 
-        // THE FIX: If room is empty, they are the host. They don't need a passcode.
         const isFirstUser = (room.members.size === 0);
         
         if (isFirstUser) {
-          // Reset passcode for the new meeting
           room.passcode = Math.floor(1000 + Math.random() * 9000).toString();
           room.hostId = ws.id;
         } else if (msg.passcode !== room.passcode) {
-          // If room is NOT empty, they MUST provide the correct passcode
           ws.send(JSON.stringify({ type: 'error', message: 'Incorrect Passcode.' }));
           return;
         }
 
-        // If we reach here, authentication is successful
         ws.isAuthenticated = true;
         ws.userName = msg.name || "Guest " + ws.id;
         room.members.set(ws.id, ws);
@@ -92,7 +87,19 @@ wss.on('connection', (ws, req) => {
 
       if (!ws.isAuthenticated) return;
 
-      // 2. WebRTC Signaling
+      // 2. End Meeting Logic
+      if (msg.type === 'end_meeting') {
+        room.members.forEach(client => {
+          if (client.readyState === WebSocket.OPEN) {
+            client.send(JSON.stringify({ type: 'meeting_ended' }));
+          }
+        });
+        room.members.clear();
+        rooms.delete(roomName);
+        return;
+      }
+
+      // 3. WebRTC Signaling
       msg.from = ws.id;
       if (msg.target) {
         const targetClient = room.members.get(msg.target);
@@ -100,7 +107,7 @@ wss.on('connection', (ws, req) => {
           targetClient.send(JSON.stringify(msg));
         }
       } 
-      // 3. Chat & Files
+      // 4. Chat & Files
       else if (msg.type === 'chat' || msg.type === 'file') {
         room.members.forEach(client => {
           if (client.id !== ws.id && client.readyState === WebSocket.OPEN) {
@@ -111,7 +118,7 @@ wss.on('connection', (ws, req) => {
     } catch (e) { console.error("Error:", e); }
   });
 
-  // 4. Disconnect Logic
+  // 5. Disconnect Logic
   ws.on('close', () => {
     if (ws.isAuthenticated && room.members.has(ws.id)) {
       room.members.delete(ws.id);
@@ -133,7 +140,7 @@ wss.on('connection', (ws, req) => {
   });
 });
 
-// Heartbeat interval to kill "ghost" connections every 5 seconds
+// Heartbeat
 const interval = setInterval(() => {
   wss.clients.forEach((ws) => {
     if (ws.isAlive === false) return ws.terminate();
