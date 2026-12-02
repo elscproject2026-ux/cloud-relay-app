@@ -3,101 +3,244 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Two-Way Pink & Yellow Stream</title>
-  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <title>Simple Yellow & Pink Stream</title>
   <style>
-    :root { --pink-dark: #be185d; --pink-bright: #ec4899; --yellow-bright: #facc15; --yellow-light: #fef08a; --text-dark: #4c0519; }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Poppins', sans-serif; color: var(--text-dark); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; background: linear-gradient(135deg, rgba(236, 72, 153, 0.85), rgba(250, 204, 21, 0.8)), url('https://images.unsplash.com/photo-1541963463532-d68292c34b19?q=80&w=2076') center/cover; }
-    .dashboard { width: 100%; max-width: 900px; background: rgba(254, 240, 138, 0.95); border-radius: 20px; padding: 30px; border: 3px dashed var(--pink-bright); backdrop-filter: blur(10px); }
-    h1 { font-family: 'Bangers', cursive; font-size: 2.8rem; text-align: center; color: var(--pink-dark); text-shadow: 2px 2px 0 var(--yellow-bright), 4px 4px 0 var(--pink-bright); margin-bottom: 20px; }
-    .video-grid { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
-    .video-box { flex: 1; min-width: 300px; background: #000; border-radius: 12px; border: 4px solid var(--pink-dark); overflow: hidden; display: flex; flex-direction: column; }
-    .video-box span { background: var(--pink-dark); color: var(--yellow-bright); text-align: center; font-weight: bold; padding: 5px; font-size: 0.9rem; }
-    video, img { width: 100%; height: 250px; object-fit: cover; display: block; }
-    .controls { display: flex; gap: 15px; justify-content: center; }
-    button { padding: 15px 30px; font-size: 1.2rem; font-family: 'Bangers', cursive; border: none; border-radius: 12px; cursor: pointer; transition: 0.2s; box-shadow: 0 5px 0 rgba(0,0,0,0.3); text-transform: uppercase; }
-    button:active { transform: translateY(5px); box-shadow: none; }
-    #startBtn { background: var(--yellow-bright); color: var(--pink-dark); border: 3px solid var(--pink-dark); }
-    #stopBtn { background: var(--pink-dark); color: var(--yellow-light); border: 3px solid var(--yellow-bright); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-    #status { text-align: center; margin-bottom: 15px; font-weight: bold; color: var(--pink-dark); }
+    /* Simple, clean styling as requested */
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #facc15; /* Solid Yellow Background */
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+
+    h1 {
+      text-align: center;
+      color: #000;
+      margin-bottom: 20px;
+    }
+
+    #status {
+      text-align: center;
+      font-weight: bold;
+      color: #b91c1c;
+      margin-bottom: 20px;
+    }
+
+    /* Camera Grid */
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 15px;
+      max-width: 1000px;
+      margin: 0 auto 30px auto;
+    }
+
+    /* Pink Camera Windows */
+    .video-box {
+      background-color: #ec4899; /* Solid Pink */
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .video-box span {
+      color: white;
+      font-weight: bold;
+      text-align: center;
+      padding: 8px;
+      background-color: #be185d; /* Darker pink for the title */
+    }
+
+    video, img {
+      width: 100%;
+      height: 250px;
+      object-fit: cover;
+      background-color: #000;
+      display: block;
+    }
+
+    /* Red Buttons */
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    button {
+      background-color: #dc2626; /* Solid Red */
+      color: white;
+      border: none;
+      padding: 15px 25px;
+      font-size: 1rem;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background-color: #b91c1c; /* Slightly darker red on hover */
+    }
+
+    button:disabled {
+      background-color: #fca5a5; /* Light red when disabled */
+      cursor: not-allowed;
+    }
   </style>
 </head>
 <body>
-  <div class="dashboard">
-    <h1>Two-Way Live Stream</h1>
-    <div id="status">Status: Connecting...</div>
-    <div class="video-grid">
-      <div class="video-box"><span>ESP32-CAM (Video Only)</span><img id="esp32Video" alt="Waiting..." /></div>
-      <div class="video-box"><span>Friend/You (Camera + Mic)</span><video id="remoteVideo" autoplay playsinline></video></div>
+
+  <h1>Video Stream Room</h1>
+  <div id="status">Status: Waiting to start...</div>
+  
+  <div class="video-grid" id="videoGrid">
+    <!-- ESP32 Feed Box -->
+    <div class="video-box">
+      <span>ESP32-CAM (Video Only)</span>
+      <img id="esp32Video" alt="Waiting for ESP32..." />
     </div>
-    <video id="localVideo" autoplay playsinline muted style="display:none;"></video>
-    <div class="controls">
-      <button id="startBtn">▶ Start My Camera/Mic</button>
-      <button id="stopBtn" disabled>⏹ End</button>
-    </div>
+    <!-- WebRTC Feeds will automatically appear here -->
   </div>
+  
+  <div class="controls">
+    <button id="startBtn">▶ Start</button>
+    <button id="muteBtn" disabled>🎤 Mute Mic</button>
+    <button id="videoBtn" disabled>📷 Cam Off</button>
+    <button id="stopBtn" disabled>⏹ End</button>
+  </div>
+
+  <!-- Local video (hidden) -->
+  <video id="localVideo" autoplay playsinline muted style="display:none;"></video>
+
   <script>
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${window.location.host}/?room=video`);
-    ws.binaryType = 'arraybuffer';
+    let ws;
     const esp32Video = document.getElementById('esp32Video');
-    const remoteVideo = document.getElementById('remoteVideo');
     const localVideo = document.getElementById('localVideo');
+    const videoGrid = document.getElementById('videoGrid');
     const startBtn = document.getElementById('startBtn');
     const stopBtn = document.getElementById('stopBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const videoBtn = document.getElementById('videoBtn');
     const statusText = document.getElementById('status');
-    let pc; let localStream;
+
+    let localStream;
+    const peers = {}; 
     const config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-
-    ws.onopen = () => statusText.innerText = "Status: Connected to Server 🟢";
-    ws.onclose = () => statusText.innerText = "Status: Disconnected 🔴";
-
-    ws.onmessage = async (event) => {
-      if (event.data instanceof ArrayBuffer) {
-        esp32Video.src = URL.createObjectURL(new Blob([event.data], { type: 'image/jpeg' }));
-        return;
-      }
-      const msg = JSON.parse(event.data);
-      if (msg.type === 'peer_joined' && pc) createOffer();
-      else if (msg.type === 'offer') {
-        await pc.setRemoteDescription(new RTCSessionDescription(msg));
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        ws.send(JSON.stringify({ type: 'answer', sdp: answer.sdp }));
-      } 
-      else if (msg.type === 'answer') await pc.setRemoteDescription(new RTCSessionDescription(msg));
-      else if (msg.type === 'candidate') await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
-    };
+    
+    let isMuted = false;
+    let isCamOff = false;
 
     startBtn.onclick = async () => {
       try {
         localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
         localVideo.srcObject = localStream;
-        startBtn.disabled = true; stopBtn.disabled = false;
-        statusText.innerText = "Camera & Mic ON. Waiting for friend...";
-        pc = new RTCPeerConnection(config);
-        localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
-        pc.ontrack = (event) => remoteVideo.srcObject = event.streams[0];
-        pc.onicecandidate = (event) => {
-          if (event.candidate) ws.send(JSON.stringify({ type: 'candidate', candidate: event.candidate }));
+        
+        startBtn.disabled = true; stopBtn.disabled = false; muteBtn.disabled = false; videoBtn.disabled = false;
+        statusText.innerText = "Status: Connected & Streaming 🟢";
+
+        ws = new WebSocket(`${protocol}//${window.location.host}/?room=video`);
+        ws.binaryType = 'arraybuffer';
+
+        ws.onopen = () => console.log("WebSocket Connected");
+        
+        ws.onmessage = async (event) => {
+          if (event.data instanceof ArrayBuffer) {
+            esp32Video.src = URL.createObjectURL(new Blob([event.data], { type: 'image/jpeg' }));
+            return;
+          }
+
+          const msg = JSON.parse(event.data);
+          
+          if (msg.type === 'peer_joined') {
+            createPeerConnection(msg.id, true);
+          } 
+          else if (msg.type === 'offer') {
+            const peer = createPeerConnection(msg.from, false);
+            await peer.setRemoteDescription(new RTCSessionDescription(msg));
+            const answer = await peer.createAnswer();
+            await peer.setLocalDescription(answer);
+            ws.send(JSON.stringify({ type: 'answer', target: msg.from, sdp: answer.sdp }));
+          } 
+          else if (msg.type === 'answer') {
+            await peers[msg.from].setRemoteDescription(new RTCSessionDescription(msg));
+          } 
+          else if (msg.type === 'candidate') {
+            await peers[msg.from].addIceCandidate(new RTCIceCandidate(msg.candidate));
+          }
+          else if (msg.type === 'peer_left') {
+             if (peers[msg.id]) {
+                 peers[msg.id].close();
+                 delete peers[msg.id];
+                 const videoEl = document.getElementById(`remote-${msg.id}`);
+                 if (videoEl) videoEl.parentElement.remove();
+             }
+          }
         };
-        createOffer();
-      } catch (err) { alert("Please allow camera/mic access."); }
+      } catch (err) {
+        alert("Please allow camera/mic access: " + err.message);
+      }
     };
 
-    async function createOffer() {
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      ws.send(JSON.stringify({ type: 'offer', sdp: offer.sdp }));
+    function createPeerConnection(peerId, isCaller) {
+      if (peers[peerId]) return peers[peerId];
+
+      const pc = new RTCPeerConnection(config);
+      peers[peerId] = pc;
+
+      localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+      pc.ontrack = (event) => {
+        let videoEl = document.getElementById(`remote-${peerId}`);
+        if (!videoEl) {
+          const box = document.createElement('div');
+          box.className = 'video-box';
+          box.innerHTML = `<span>Friend ${peerId}</span><video id="remote-${peerId}" autoplay playsinline></video>`;
+          videoGrid.appendChild(box);
+          videoEl = document.getElementById(`remote-${peerId}`);
+        }
+        videoEl.srcObject = event.streams[0];
+      };
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          ws.send(JSON.stringify({ type: 'candidate', target: peerId, candidate: event.candidate }));
+        }
+      };
+
+      if (isCaller) {
+        pc.onnegotiationneeded = async () => {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          ws.send(JSON.stringify({ type: 'offer', target: peerId, sdp: offer.sdp }));
+        };
+      }
+
+      return pc;
     }
+
+    muteBtn.onclick = () => {
+      isMuted = !isMuted;
+      localStream.getAudioTracks()[0].enabled = !isMuted;
+      muteBtn.innerText = isMuted ? "🔇 Unmute Mic" : "🎤 Mute Mic";
+    };
+
+    videoBtn.onclick = () => {
+      isCamOff = !isCamOff;
+      localStream.getVideoTracks()[0].enabled = !isCamOff;
+      videoBtn.innerText = isCamOff ? "📷 Cam On" : "📷 Cam Off";
+    };
 
     stopBtn.onclick = () => {
       if (localStream) localStream.getTracks().forEach(t => t.stop());
-      if (pc) pc.close();
-      remoteVideo.srcObject = null; startBtn.disabled = false; stopBtn.disabled = true;
-      statusText.innerText = "Stream ended.";
+      Object.values(peers).forEach(pc => pc.close());
+      if (ws) ws.close();
+      window.location.reload(); 
     };
   </script>
 </body>
