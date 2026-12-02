@@ -17,76 +17,111 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, maxPayload: 10 * 1024 * 1024 }); // 10MB limit for file sharing
 const rooms = new Map();
 
 wss.on('connection', (ws, req) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
-  const room = (url.searchParams.get('room') || 'video').slice(0, 64);
-  ws.room = room;
-  ws.id = Math.random().toString(36).slice(2, 8);
-
-  if (!rooms.has(room)) rooms.set(room, new Set());
-  const members = rooms.get(room);
+  const roomName = (url.searchParams.get('room') || 'main').slice(0, 64);
   
-  // Limit: 1 ESP32 + 3 WebRTC Browsers = 4 connections
-  if (members.size >= 4) {
-    ws.send(JSON.stringify({ type: 'error', message: 'Room is full (Max 3 people + ESP32).' }));
-    ws.close();
-    return;
+  ws.id = Math.random().toString(36).slice(2, 6); // Short ID
+  ws.room = roomName;
+  ws.isAuthenticated = false;
+
+  if (!rooms.has(roomName)) {
+    // First person creates the room & generates a random 4-digit passcode
+    rooms.set(roomName, {
+      members: new Set(),
+      passcode: Math.floor(1000 + Math.random() * 9000).toString(),
+      hostId: null
+    });
   }
 
-  members.add(ws);
-  console.log(`[+] Joined room ${room}. Total: ${members.size}`);
+  const room = rooms.get(roomName);
 
-  // Tell everyone else that a new person joined
-  members.forEach(client => {
-    if (client !== ws) client.send(JSON.stringify({ type: 'peer_joined', id: ws.id }));
-  });
-
-  ws.on('message', (data, isBinary) => {
-    // If ESP32 video frame, broadcast to everyone
-    if (isBinary) {
-      members.forEach(client => {
-        if (client !== ws && client.readyState === WebSocket.OPEN) {
-          client.send(data, { binary: true });
-        }
-      });
-      return;
-    }
-
-    // Handle WebRTC Signaling (Offer, Answer, ICE Candidate)
+  ws.on('message', (message) => {
     try {
-      const msg = JSON.parse(data.toString());
+      const msg = JSON.parse(message.toString());
+
+      // 1. Handle Passcode Authentication
+      if (msg.type === 'join') {
+        if (room.members.size >= 8) {
+          ws.send(JSON.stringify({ type: 'error', message: 'Room is full (Max 8 people).' }));
+          return ws.close();
+        }
+
+        // If room is empty, they are the host. Otherwise, verify passcode.
+        const isFirstUser = room.members.size === 0;
+        if (isFirstUser || msg.passcode === room.passcode) {
+          
+          if (isFirstUser) room.hostId = ws.id;
+          ws.isAuthenticated = true;
+          room.members.add(ws);
+
+          // Send success + the current passcode
+          const peers = Array.from(room.members).filter(c => c !== ws).map(c => c.id);
+          ws.send(JSON.stringify({ 
+            type: 'joined', 
+            id: ws.id, 
+            passcode: room.passcode, 
+            isHost: ws.id === room.hostId, 
+            peers: peers 
+          }));
+
+          // Notify others
+          room.members.forEach(client => {
+            if (client !== ws) client.send(JSON.stringify({ type: 'peer_joined', id: ws.id }));
+          });
+        } else {
+          ws.send(JSON.stringify({ type: 'error', message: 'Incorrect Passcode.' }));
+        }
+        return;
+      }
+
+      // Block all other messages if not authenticated
+      if (!ws.isAuthenticated) return;
+
+      // 2. WebRTC Signaling
       msg.from = ws.id;
-      
-      // If the message has a specific target (for WebRTC routing)
       if (msg.target) {
-        members.forEach(client => {
+        room.members.forEach(client => {
           if (client.id === msg.target && client.readyState === WebSocket.OPEN) {
             client.send(JSON.stringify(msg));
           }
         });
-      } else {
-        // Broadcast to others
-        members.forEach(client => {
+      } 
+      // 3. Chat & File Sharing (Broadcast to all)
+      else if (msg.type === 'chat' || msg.type === 'file') {
+        room.members.forEach(client => {
           if (client !== ws && client.readyState === WebSocket.OPEN) {
             client.send(JSON.stringify(msg));
           }
         });
       }
-    } catch (e) {}
+
+    } catch (e) { console.error(e); }
   });
 
   ws.on('close', () => {
-    members.delete(ws);
-    console.log(`[-] Left room ${room}. Total: ${members.size}`);
-    members.forEach(client => {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(JSON.stringify({ type: 'peer_left', id: ws.id }));
+    if (ws.isAuthenticated) {
+      room.members.delete(ws);
+      
+      // If host left, assign a new host
+      if (room.hostId === ws.id && room.members.size > 0) {
+        room.hostId = Array.from(room.members)[0].id;
       }
-    });
-    if (members.size === 0) rooms.delete(room);
+
+      room.members.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify({ type: 'peer_left', id: ws.id, newHost: room.hostId }));
+        }
+      });
+
+      // If everyone left, delete the room (so passcode resets next time)
+      if (room.members.size === 0) {
+        rooms.delete(roomName);
+      }
+    }
   });
 });
 
