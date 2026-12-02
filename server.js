@@ -29,38 +29,63 @@ wss.on('connection', (ws, req) => {
   if (!rooms.has(room)) rooms.set(room, new Set());
   const members = rooms.get(room);
   
-  // Limit to 2 people
-  if (members.size >= 3) {
-    ws.send(JSON.stringify({ type: 'error', message: 'Room is full (Max 2 people).' }));
+  // Limit: 1 ESP32 + 3 WebRTC Browsers = 4 connections
+  if (members.size >= 4) {
+    ws.send(JSON.stringify({ type: 'error', message: 'Room is full (Max 3 people + ESP32).' }));
     ws.close();
     return;
   }
 
   members.add(ws);
+  console.log(`[+] Joined room ${room}. Total: ${members.size}`);
 
+  // Tell everyone else that a new person joined
   members.forEach(client => {
     if (client !== ws) client.send(JSON.stringify({ type: 'peer_joined', id: ws.id }));
   });
 
   ws.on('message', (data, isBinary) => {
+    // If ESP32 video frame, broadcast to everyone
     if (isBinary) {
       members.forEach(client => {
-        if (client !== ws && client.readyState === WebSocket.OPEN) client.send(data, { binary: true });
+        if (client !== ws && client.readyState === WebSocket.OPEN) {
+          client.send(data, { binary: true });
+        }
       });
       return;
     }
+
+    // Handle WebRTC Signaling (Offer, Answer, ICE Candidate)
     try {
       const msg = JSON.parse(data.toString());
       msg.from = ws.id;
-      members.forEach(client => {
-        if (client !== ws && client.readyState === WebSocket.OPEN) client.send(JSON.stringify(msg));
-      });
+      
+      // If the message has a specific target (for WebRTC routing)
+      if (msg.target) {
+        members.forEach(client => {
+          if (client.id === msg.target && client.readyState === WebSocket.OPEN) {
+            client.send(JSON.stringify(msg));
+          }
+        });
+      } else {
+        // Broadcast to others
+        members.forEach(client => {
+          if (client !== ws && client.readyState === WebSocket.OPEN) {
+            client.send(JSON.stringify(msg));
+          }
+        });
+      }
     } catch (e) {}
   });
 
   ws.on('close', () => {
     members.delete(ws);
-    members.forEach(client => client.send(JSON.stringify({ type: 'peer_left' })));
+    console.log(`[-] Left room ${room}. Total: ${members.size}`);
+    members.forEach(client => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(JSON.stringify({ type: 'peer_left', id: ws.id }));
+      }
+    });
     if (members.size === 0) rooms.delete(room);
   });
 });
