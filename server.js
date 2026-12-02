@@ -30,7 +30,7 @@ wss.on('connection', (ws, req) => {
   const members = rooms.get(room);
   
   // Limit to 2 people
-  if (members.size >= 2) {
+  if (members.size >= 3) {
     ws.send(JSON.stringify({ type: 'error', message: 'Room is full (Max 2 people).' }));
     ws.close();
     return;
