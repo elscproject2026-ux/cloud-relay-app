@@ -3,350 +3,102 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Pink & Yellow Live Stream</title>
+  <title>Two-Way Pink & Yellow Stream</title>
   <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --pink-dark: #be185d;
-      --pink-bright: #ec4899;
-      --yellow-bright: #facc15;
-      --yellow-light: #fef08a;
-      --text-dark: #4c0519;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: 'Poppins', sans-serif;
-      color: var(--text-dark);
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
-      /* Pink and Yellow Graffiti Background */
-      background: 
-        linear-gradient(135deg, rgba(236, 72, 153, 0.85), rgba(250, 204, 21, 0.8)),
-        url('https://images.unsplash.com/photo-1541963463532-d68292c34b19?q=80&w=2076&auto=format&fit=crop') center/cover no-repeat;
-      background-blend-mode: overlay;
-    }
-
-    .dashboard {
-      width: 100%;
-      max-width: 850px;
-      background: rgba(254, 240, 138, 0.95); /* Light yellow, slightly transparent */
-      border-radius: 20px;
-      padding: 30px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.5), 0 0 0 4px var(--pink-dark);
-      border: 3px dashed var(--pink-bright);
-      backdrop-filter: blur(10px);
-    }
-
-    h1 {
-      font-family: 'Bangers', cursive;
-      font-size: 3rem;
-      text-align: center;
-      color: var(--pink-dark);
-      letter-spacing: 2px;
-      text-shadow: 2px 2px 0 var(--yellow-bright), 4px 4px 0 var(--pink-bright);
-      margin-bottom: 5px;
-    }
-
-    .status-bar {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.9rem;
-      font-weight: 600;
-      margin-bottom: 20px;
-      color: var(--pink-dark);
-      border-bottom: 2px solid var(--pink-dark);
-      padding-bottom: 10px;
-    }
-
-    .main-content {
-      display: flex;
-      gap: 20px;
-      flex-wrap: wrap;
-    }
-
-    /* Video Section */
-    .video-section {
-      flex: 1;
-      min-width: 320px;
-      background: #000;
-      border-radius: 12px;
-      border: 4px solid var(--pink-dark);
-      overflow: hidden;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 240px;
-      box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
-    }
-
-    #videoStream {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
-
-    /* Sensor Section */
-    .sensor-section {
-      flex: 1;
-      min-width: 320px;
-    }
-
-    .sensor-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 20px;
-    }
-
-    .sensor-card {
-      background: var(--pink-dark);
-      color: var(--yellow-light);
-      padding: 15px 10px;
-      border-radius: 12px;
-      text-align: center;
-      border: 2px solid var(--yellow-bright);
-      box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-    }
-
-    .sensor-card h3 {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      color: var(--yellow-bright);
-      letter-spacing: 1px;
-    }
-
-    .sensor-card .value {
-      font-size: 1.6rem;
-      font-weight: 700;
-      font-family: 'Bangers', cursive;
-      margin-top: 5px;
-    }
-    
-    /* Buttons */
-    .controls { 
-      display: flex; 
-      gap: 15px; 
-      margin-bottom: 20px; 
-    }
-
-    button {
-      flex: 1; 
-      padding: 15px; 
-      font-size: 1.2rem; 
-      font-family: 'Bangers', cursive;
-      letter-spacing: 1px;
-      border: none; 
-      border-radius: 12px; 
-      cursor: pointer; 
-      transition: all 0.2s;
-      box-shadow: 0 5px 0 rgba(0,0,0,0.3); 
-      text-transform: uppercase;
-    }
-
-    button:active { 
-      transform: translateY(5px); 
-      box-shadow: 0 0 0 rgba(0,0,0,0.3); 
-    }
-
-    #startBtn { 
-      background: var(--yellow-bright); 
-      color: var(--pink-dark); 
-      border: 3px solid var(--pink-dark); 
-    }
-    
-    #startBtn:hover { background: #fff; }
-
-    #stopBtn { 
-      background: var(--pink-dark); 
-      color: var(--yellow-light); 
-      border: 3px solid var(--yellow-bright); 
-    }
-
-    #stopBtn:hover { background: var(--pink-bright); }
-
-    button:disabled { 
-      opacity: 0.5; 
-      cursor: not-allowed; 
-      transform: none; 
-      box-shadow: 0 5px 0 rgba(0,0,0,0.3); 
-    }
-
-    /* Log Box */
-    .log-box {
-      background: var(--pink-dark);
-      color: var(--yellow-light);
-      border-radius: 12px;
-      padding: 15px;
-      height: 120px;
-      overflow-y: auto;
-      font-family: monospace;
-      font-size: 0.8rem;
-      border: 2px solid var(--yellow-bright);
-      box-shadow: inset 0 0 15px rgba(0,0,0,0.6);
-    }
-
-    .log-box p { 
-      margin-bottom: 5px; 
-      border-bottom: 1px solid rgba(254, 240, 138, 0.2); 
-      padding-bottom: 5px; 
-    }
-
-    .log-time { 
-      color: var(--yellow-bright); 
-      margin-right: 8px; 
-    }
-
-    .log-box::-webkit-scrollbar { width: 8px; }
-    .log-box::-webkit-scrollbar-thumb { background: var(--yellow-bright); border-radius: 4px; }
+    :root { --pink-dark: #be185d; --pink-bright: #ec4899; --yellow-bright: #facc15; --yellow-light: #fef08a; --text-dark: #4c0519; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Poppins', sans-serif; color: var(--text-dark); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; background: linear-gradient(135deg, rgba(236, 72, 153, 0.85), rgba(250, 204, 21, 0.8)), url('https://images.unsplash.com/photo-1541963463532-d68292c34b19?q=80&w=2076') center/cover; }
+    .dashboard { width: 100%; max-width: 900px; background: rgba(254, 240, 138, 0.95); border-radius: 20px; padding: 30px; border: 3px dashed var(--pink-bright); backdrop-filter: blur(10px); }
+    h1 { font-family: 'Bangers', cursive; font-size: 2.8rem; text-align: center; color: var(--pink-dark); text-shadow: 2px 2px 0 var(--yellow-bright), 4px 4px 0 var(--pink-bright); margin-bottom: 20px; }
+    .video-grid { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+    .video-box { flex: 1; min-width: 300px; background: #000; border-radius: 12px; border: 4px solid var(--pink-dark); overflow: hidden; display: flex; flex-direction: column; }
+    .video-box span { background: var(--pink-dark); color: var(--yellow-bright); text-align: center; font-weight: bold; padding: 5px; font-size: 0.9rem; }
+    video, img { width: 100%; height: 250px; object-fit: cover; display: block; }
+    .controls { display: flex; gap: 15px; justify-content: center; }
+    button { padding: 15px 30px; font-size: 1.2rem; font-family: 'Bangers', cursive; border: none; border-radius: 12px; cursor: pointer; transition: 0.2s; box-shadow: 0 5px 0 rgba(0,0,0,0.3); text-transform: uppercase; }
+    button:active { transform: translateY(5px); box-shadow: none; }
+    #startBtn { background: var(--yellow-bright); color: var(--pink-dark); border: 3px solid var(--pink-dark); }
+    #stopBtn { background: var(--pink-dark); color: var(--yellow-light); border: 3px solid var(--yellow-bright); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    #status { text-align: center; margin-bottom: 15px; font-weight: bold; color: var(--pink-dark); }
   </style>
 </head>
 <body>
-
   <div class="dashboard">
-    <h1>Live Stream</h1>
-    
-    <div class="status-bar">
-      <span id="connectionStatus">Status: Connecting...</span>
-      <span id="roomName">Room: video</span>
+    <h1>Two-Way Live Stream</h1>
+    <div id="status">Status: Connecting...</div>
+    <div class="video-grid">
+      <div class="video-box"><span>ESP32-CAM (Video Only)</span><img id="esp32Video" alt="Waiting..." /></div>
+      <div class="video-box"><span>Friend/You (Camera + Mic)</span><video id="remoteVideo" autoplay playsinline></video></div>
     </div>
-
-    <div class="main-content">
-      <!-- Video Feed -->
-      <div class="video-section">
-        <img id="videoStream" alt="Waiting for Camera..." />
-      </div>
-
-      <!-- Sensors & Controls -->
-      <div class="sensor-section">
-        <div class="sensor-grid">
-          <div class="sensor-card"><h3>Temp</h3><div class="value" id="tempVal">--°C</div></div>
-          <div class="sensor-card"><h3>Humidity</h3><div class="value" id="humVal">--%</div></div>
-          <div class="sensor-card"><h3>Light</h3><div class="value" id="lightVal">-- lx</div></div>
-        </div>
-
-        <div class="controls">
-          <button id="startBtn">▶ Start Streaming</button>
-          <button id="stopBtn" disabled>⏹ End</button>
-        </div>
-
-        <div class="log-box" id="log">
-          <p><span class="log-time">[System]</span> Connecting to server...</p>
-        </div>
-      </div>
+    <video id="localVideo" autoplay playsinline muted style="display:none;"></video>
+    <div class="controls">
+      <button id="startBtn">▶ Start My Camera/Mic</button>
+      <button id="stopBtn" disabled>⏹ End</button>
     </div>
   </div>
-
   <script>
-    // Automatically use secure WebSocket if on https
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const urlParams = new URLSearchParams(window.location.search);
-    const room = urlParams.get('room') || 'video'; // Default to 'video' room
-    
-    document.getElementById('roomName').innerText = `Room: ${room}`;
-    const wsUrl = `${protocol}//${window.location.host}/?room=${room}`;
-    
-    const ws = new WebSocket(wsUrl);
-    ws.binaryType = 'arraybuffer'; // Required for video frames!
-
+    const ws = new WebSocket(`${protocol}//${window.location.host}/?room=video`);
+    ws.binaryType = 'arraybuffer';
+    const esp32Video = document.getElementById('esp32Video');
+    const remoteVideo = document.getElementById('remoteVideo');
+    const localVideo = document.getElementById('localVideo');
     const startBtn = document.getElementById('startBtn');
     const stopBtn = document.getElementById('stopBtn');
-    const logBox = document.getElementById('log');
-    const connStatus = document.getElementById('connectionStatus');
-    const videoStream = document.getElementById('videoStream');
-    
-    let streamInterval = null;
-    let isStreaming = false;
+    const statusText = document.getElementById('status');
+    let pc; let localStream;
+    const config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
-    ws.onopen = () => {
-      connStatus.innerText = 'Status: Connected 🟢';
-      connStatus.style.color = '#16a34a';
-      addLog('Connected to server.');
-    };
+    ws.onopen = () => statusText.innerText = "Status: Connected to Server 🟢";
+    ws.onclose = () => statusText.innerText = "Status: Disconnected 🔴";
 
-    ws.onclose = () => {
-      connStatus.innerText = 'Status: Disconnected 🔴';
-      connStatus.style.color = '#dc2626';
-      addLog('Disconnected.');
-      stopStreaming();
-    };
-
-    ws.onmessage = (event) => {
-      // 1. Handle Video Frame (Binary Data from ESP32-CAM)
+    ws.onmessage = async (event) => {
       if (event.data instanceof ArrayBuffer) {
-        const blob = new Blob([event.data], { type: 'image/jpeg' });
-        const url = URL.createObjectURL(blob);
-        videoStream.src = url;
-        // Clean up memory after image loads
-        videoStream.onload = () => URL.revokeObjectURL(url);
+        esp32Video.src = URL.createObjectURL(new Blob([event.data], { type: 'image/jpeg' }));
         return;
       }
+      const msg = JSON.parse(event.data);
+      if (msg.type === 'peer_joined' && pc) createOffer();
+      else if (msg.type === 'offer') {
+        await pc.setRemoteDescription(new RTCSessionDescription(msg));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        ws.send(JSON.stringify({ type: 'answer', sdp: answer.sdp }));
+      } 
+      else if (msg.type === 'answer') await pc.setRemoteDescription(new RTCSessionDescription(msg));
+      else if (msg.type === 'candidate') await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+    };
 
-      // 2. Handle Text Messages (Sensors & Commands)
+    startBtn.onclick = async () => {
       try {
-        const msg = JSON.parse(event.data);
-        if (msg.type === 'sensor') {
-          document.getElementById('tempVal').innerText = `${msg.temp}°C`;
-          document.getElementById('humVal').innerText = `${msg.hum}%`;
-          document.getElementById('lightVal').innerText = `${msg.light} lx`;
-          addLog(`Sensor data received.`);
-        } else if (msg.type === 'command') {
-          if (msg.action === 'start') {
-            startBtn.disabled = true; stopBtn.disabled = false;
-            addLog(`Peer started streaming.`);
-          } else {
-            startBtn.disabled = false; stopBtn.disabled = true;
-            addLog(`Peer ended streaming.`);
-          }
-        }
-      } catch (err) { console.error("JSON Parse Error", err); }
+        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        localVideo.srcObject = localStream;
+        startBtn.disabled = true; stopBtn.disabled = false;
+        statusText.innerText = "Camera & Mic ON. Waiting for friend...";
+        pc = new RTCPeerConnection(config);
+        localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+        pc.ontrack = (event) => remoteVideo.srcObject = event.streams[0];
+        pc.onicecandidate = (event) => {
+          if (event.candidate) ws.send(JSON.stringify({ type: 'candidate', candidate: event.candidate }));
+        };
+        createOffer();
+      } catch (err) { alert("Please allow camera/mic access."); }
     };
 
-    startBtn.onclick = () => {
-      if (isStreaming) return;
-      isStreaming = true;
-      startBtn.disabled = true; stopBtn.disabled = false;
-      addLog("You started streaming.");
-      
-      ws.send(JSON.stringify({ type: 'command', action: 'start' }));
-      
-      // Simulated sensor data (can be removed if you want to use real ESP32 sensors)
-      streamInterval = setInterval(() => {
-        const temp = (20 + Math.random() * 10).toFixed(1);
-        const hum = (40 + Math.random() * 20).toFixed(0);
-        const light = (300 + Math.random() * 500).toFixed(0);
-        ws.send(JSON.stringify({ type: 'sensor', temp, hum, light }));
-      }, 2000);
-    };
+    async function createOffer() {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      ws.send(JSON.stringify({ type: 'offer', sdp: offer.sdp }));
+    }
 
     stopBtn.onclick = () => {
-      if (!isStreaming) return;
-      stopStreaming();
-      addLog("You ended streaming.");
-      ws.send(JSON.stringify({ type: 'command', action: 'stop' }));
+      if (localStream) localStream.getTracks().forEach(t => t.stop());
+      if (pc) pc.close();
+      remoteVideo.srcObject = null; startBtn.disabled = false; stopBtn.disabled = true;
+      statusText.innerText = "Stream ended.";
     };
-
-    function stopStreaming() {
-      isStreaming = false;
-      clearInterval(streamInterval);
-      streamInterval = null;
-      startBtn.disabled = false; stopBtn.disabled = true;
-    }
-
-    function addLog(text) {
-      const p = document.createElement('p');
-      p.innerHTML = `<span class="log-time">[${new Date().toLocaleTimeString()}]</span> ${text}`;
-      logBox.appendChild(p);
-      logBox.scrollTop = logBox.scrollHeight; // Auto-scroll
-    }
   </script>
 </body>
 </html>
